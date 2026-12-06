@@ -24,6 +24,13 @@
 | `[Rule]` | 服务规则、局域网和国内直连规则、下载规则和代理兜底 |
 | `[Host]` | 本地主机映射 |
 
+## 从 Clash 迁移的分流例外
+
+- 自定义直连使用精确域名或域名后缀，放在通用规则之前。原测速域名 `ip.net.coffee` 明确走首页所选代理。
+- 中国区 Microsoft Store 和已核对的 Steam 国区域名优先直连，即使手动把 Microsoft 或 Steam 组切到代理，仍保留这些直连例外。Steam 通用规则仍处理商店等其他请求。
+- 私人 Emby 入口和内部域名应加在设备本地配置的 `[Rule]` 开头。精确的 Emby 规则应排在重叠的直连后缀之前。切换本地副本后，远程配置更新需要另行同步。
+- Clash 的 `.mrs`、节点订阅与健康检查、DNS 模式和通用策略组需要单独评估。当前继续使用原有 LAN、ChinaMax、GEOIP 和最终代理规则。迁移 Gemini 或 Apple 的 AI 路由时，要先核对通用 Google/Apple 规则的命中，以及共享域名的覆盖范围。[Mihomo 规则集格式](https://wiki.metacubex.one/en/config/rule-providers/) · [国区域名来源](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo/geosite)
+
 ## 第一阶段审查
 
 审查基于 `d69407935c11b4a5fd07627a7119cdb77012887d`。25 个旧链接跟随重定向后均返回网页 HTML。同路径的 GitHub Raw 地址均返回 HTTP 200，其中 23 份为带类型的规则列表，Apple 和 ChinaMax 的两份域名列表使用 `DOMAIN-SET`。目标配置地址也返回 HTTP 200。

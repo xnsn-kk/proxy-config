@@ -1,24 +1,73 @@
 # Shadowrocket 配置审查与优化建议
 
-审查日期为 2026-12-07（北京时间）。生产基线为 \`ba763ad4857e20b6cd56ebb12f1c16effd22f75b\`，LOWERTOP 对照基线为 \`57ef0b35d008f3560dc288f7766b7c2c3e7a5d2f\`。本次生产配置沿用原文件。建议按表中的验证方法逐项评估，再用独立 PR 实施。 [生产基线](https://github.com/xnsn-kk/proxy-config/commit/ba763ad4857e20b6cd56ebb12f1c16effd22f75b) · [LOWERTOP 对照版本](https://github.com/LOWERTOP/Shadowrocket/tree/57ef0b35d008f3560dc288f7766b7c2c3e7a5d2f)
+审查日期为 2026-12-07（北京时间）。审查以同步后的 `main` 提交 `01c5d92ccb3ce0427ee028e075e9d6f0a33f8655` 为基线。生产配置的 Git blob 为 `adbb4a314110b7402d0a2e205cf4269f5fffcb5b`。以下候选方案提交给用户逐项决定。[Issue #4](https://github.com/xnsn-kk/proxy-config/issues/4) · [生产基线](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf)
 
-## 基线核对
+## 基线结果
 
-- 主配置共有 33 个策略组和 43 条生效规则。组引用、显式默认索引及规则目标通过本仓库的静态检查，\`FINAL,PROXY\` 位于末尾。公开配置使用五个区段，节点和订阅留在本地。
-- 27 个远程地址取得列表正文，其中 25 个有类型的 \`RULE-SET\`，另有 Apple 和 ChinaMax 的两个 \`DOMAIN-SET\`。两份 IPTV 列表存在 27 条完全相同的条目，均指向 IPTV。Apple 和 ChinaMax 的两种列表用于不同形式的匹配，应按各自上游说明成对使用。 [Apple 说明](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/Apple) · [ChinaMax 说明](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/ChinaMax)
-- LOWERTOP 有组模板采用单独 AI 组、地区 \`url-test\`（600 秒）和按名称选择。它与无组模板都设置了 IPv6、直连 DNS 失败后代理回退、QUIC 控制，并示例化重写和 MITM。当前配置使用地区和高级手选组，IPv6 与直连 DNS 失败后代理回退均关闭，依赖现有 UDP 回退规则。DNS 上游和系统回退与两套模板相近。 [有组模板](https://github.com/LOWERTOP/Shadowrocket/blob/57ef0b35d008f3560dc288f7766b7c2c3e7a5d2f/lazy_group.conf) · [无组模板](https://github.com/LOWERTOP/Shadowrocket/blob/57ef0b35d008f3560dc288f7766b7c2c3e7a5d2f/lazy.conf)
+- 五个生效区段、33 个策略组（23 个用途、10 个地区或高级组）、43 条规则和 27 个远程引用通过静态检查。27 个列表均返回 HTTP 200 且正文符合对应类型，其中 25 个 `RULE-SET` 和两个 `DOMAIN-SET`。Apple 和 ChinaMax 两种格式按上游说明配对使用。IPTV 两份列表有 27 个相同匹配项，目标一致。[Apple](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/Apple) · [ChinaMax](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/ChinaMax)
+- OpenAI、Google、Telegram、YouTube 的索引分别为 9、10、3、1，按显式顺序指向美国高级、日本高级、日本节点、香港节点。LOWERTOP 说明手选类型使用 `policy-select-name`，将 `select` 记为自动测试类型的索引。两端新导入和带历史选择更新的表现待验证。[生产配置第 75–112 行](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L75-L112) · [代理分组手册](https://github.com/LOWERTOP/Shadowrocket/blob/57ef0b35d008f3560dc288f7766b7c2c3e7a5d2f/README.md#代理分组)
+- 本次以公开列表正文比对和 Python 合成数据测试为限。iOS／macOS 的编译、命中、出口、DNS 传输、断网恢复和耗电仍需真机验证。设备记录方法见 [路线图](docs/ROADMAP.md#两端验收)。
 
-## 建议及验证方法
+## 高优先级
 
-| 优先级 | 发现或待验证项 | 建议 |
-| --- | --- | --- |
-| 高 | OpenAI 的索引 9 指向美国高级，Google 的索引 10 指向日本高级。美国和日本高级组还各配置了一个按名称选择的节点。手册针对手选组说明 \`policy-select-name\`，并将 \`select\` 描述为自动测试类组的索引。两端对索引、旧选择缓存和节点缺失的处理待确认。 | 两端各用新导入和更新现有条目两种方式测试。记录默认组、实际节点名是否存在、换订阅后候选是否为空及出口变化。若证实手选组索引行为有差异，单独评估服务组改用按名称指定的子组。PayPal 和其他重要账号优先手动固定稳定出口。 |
-| 高 | Google 源中的 \`google.com\`、\`googleapis.com\` 和 \`google\` 关键词等覆盖 Gemini 清单中的域名。当前配置没有独立 Gemini 组。 | 若需要不同出口，先对照 Gemini 的共享域名和之前的服务规则。使用受控样本比对 OpenAI、Google 和 Gemini 的实际命中，再评估将更具体的明确规则置于通用 Google 前。 |
-| 中 | 文本里 ChinaMax 与 \`GEOIP,CN,DIRECT\` 在 Download 前。手册同时说明域名类优先于 IP 类，编译时显式规则优先于 GeoIP。IP 类规则还可能触发 DNS。Download 含 URL 正则，部分 HTTPS 请求在当前配置下可能无法取得匹配所需信息。 | 比对两个客户端的编译结果和实际命中，涵盖下载域名、直接访问的 CN IP、局域网和中国区 Steam。保留无 MITM 的默认行为。仅在证实有问题的范围内调整规则顺序或 \`no-resolve\`。 |
-| 中 | DNS 使用两个 DoH、两个明文 DNS 和系统回退，劫持两个常见的 UDP 53 目标。仅凭文件无法判断各网络环境下的实用解析路径、时延或耗电。 | 用 DNS 日志分别观察 iOS 蜂窝、两端 Wi-Fi、IPv6 可用网络和局域网解析。记录实际解析端点、回退和超时，再评估是否简化 DNS 或启用 IPv6。 |
-| 中 | 普通组短标签可能误选，例如 \`US\` 会命中 \`Australia\`。高级组有地区与等级的双条件。多订阅下，同名、改名和空组可能影响高级节点的可用性。 | 用脱敏节点名验证正例、误命中和空组。需要隔离主备时，再测试客户端「订阅」开关配合正则的成员范围。自动测速或故障切换应在设备上验证切换频率、耗电和账号出口稳定性。 |
-| 中 | blackmatrix7 已归档，GitHub Raw 和 IPTV 来源仍是运行时依赖。上游可达与规则持续维护需要分别验证。 | 观察 CI 的周期检查和设备端更新时间。规则陈旧或连续不可达时，评估仍维护的候选来源，对比格式、覆盖、更新记录和许可后分批迁移。IPTV 的重叠在确认命中及维护需要后再评估。 |
+### 地区正则与手选默认
 
-规则、DNS 和策略组选项的对照来源为 LOWERTOP 使用手册和对应列表。 [规则优先级](https://github.com/LOWERTOP/Shadowrocket#规则优先级) · [通用参数](https://github.com/LOWERTOP/Shadowrocket#通用参数) · [代理分组](https://github.com/LOWERTOP/Shadowrocket#代理分组) · [Google](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/Google) · [Gemini](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/Gemini) · [Download](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/Download)
+- **证据** · 第 101–105 行普通组用短标签做子串匹配。Python 合成样例复现 `Chongqing-01` 命中香港、`Australia-02` 和 `Russia-03` 命中美国。普通组漏掉 `臺灣-01`、`台北-01` 和 `Tokyo-01`，已匹配 `東京-01`。第 108–112 行的高级组通过标签边界排除了对应英文误匹配，并已支持 `臺灣` 与 `Tokyo`。普通和高级组都能匹配带地区字样的通知样例。[生产配置第 101–112 行](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L101-L112)
+- **建议与替代** · 参照高级组为普通组短标签加字母边界，香港采用完整 Hong Kong 等别名。补全 `臺灣`、台北／臺北、`Tokyo` 等经用户确认的别名，用负向断言排除「剩余流量」「过期通知」等明确通知语句。替代办法是在设备上手动检查候选。若两端证实索引表现不一致，另案评估将服务默认按名称指向子组。
+- **收益、风险与验证** · 可减少误选。过严边界可能漏掉机场特有的连写名称，通知词也可能误排除可用节点。用 Python 复测 `HK-03`、`VIP US-01`、`USA-01`、`US01`、国旗、繁简地名和正反样例，再在两端核对同样的筛选、空组、新导入和历史选择。美国组候选边界及通知条件的 8 个合成样例已通过 Python。
+- **回滚与决策** · 按组撤回正则或默认选择提交，设备启用原备份。需用户确认可接受的别名、通知词及默认选择是否另案调整。
 
-iOS 和 macOS 设备测试仍待执行。每项测试应记录客户端版本、网络类型、命中规则、选中策略与是否使用旧缓存。复现和提交材料使用脱敏数据。
+### Download 与国内、通用服务规则
+
+- **证据** · 第 205–214 行依次是 LAN、ChinaMax、`GEOIP,CN,DIRECT`、Download 和 `FINAL,PROXY`。Download 实际仅含 1 条后缀、5 条关键词、1 条 Xbox URL 正则。ChinaMax 域名集有 20 个条目的域名文本同时命中 Download 域名条件，例如 `xunlei.com`。`qbittorrent.org` 在本次比对中只命中这两者中的 Download。`assets1.xboxlive.com` 匹配第 172 行 Microsoft 列表中的 `xboxlive.com`，`assets1.xboxlive.cn` 还匹配 ChinaMax 的 `cn` 后缀。第 170 行的 Microsoft Store 精确后缀与通用 Microsoft 重叠，独立直连规则已在前。[生产配置第 163–214 行](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L163-L214) · [Download](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/Download)
+- **建议与替代** · 先确认国内下载是否始终直连。若保留国内直连，只在用户指定且日志证实受影响的下载主机上评估精确例外。另一选项是维持当前优先级，单纯记录 Download 可控制的范围。
+- **收益、风险与验证** · 受控样本减少下载重排对 Microsoft、Steam 国区和 LAN 的影响。文本位置不足以推断每个请求，手册还说明域名类优先于 IP 类、编译时显式规则优先于 GeoIP。两端用测试副本分别验证迅雷、qBittorrent、Xbox HTTP／HTTPS、已知国内 IP、局域网和 Steam 国区。将 Download 临时手选代理，与默认直连对照命中和实际出口，核实无 MITM 时 URL 正则是否可用。[规则优先级](https://github.com/LOWERTOP/Shadowrocket#规则优先级)
+- **回滚与决策** · 撤回新增例外并恢复 Download 的设备内选择。用户需决定国内下载与手选组的优先关系。
+
+### AI、GitHub 与 Copilot
+
+- **证据** · 第 165、172、182 行已有 OpenAI、Microsoft、Google 通用列表，四项候选服务均无独立组。Gemini 候选集的 10 条明确域名或后缀，在按其主机名检查时均被 Google 命中，另有三个关键词需按真实请求判定。Claude 候选集有三个条目，涵盖 `claude.ai`、`anthropic.com` 和独立遥测主机，官方也列出 `claude.com`。GitHub 候选含 `githubcopilot.com`、`githubusercontent.com` 和通用 `github` 关键词，还可能接管 npm 和原本能命中 ChinaMax 的公共头像 CDN。blackmatrix7 的 Copilot 候选共 51 条，大量覆盖 OpenAI 和 Microsoft/Bing，未包含 GitHub Copilot 官方列出的独立服务后缀。[配置第 163–184 行](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L163-L184) · [上游和官方域名依据](docs/RESEARCH.md#服务域名依据)
+- **建议与替代** · 从明确使用的服务形态出发，提取最小域名规则，专项放在重叠通用列表前，保留公用登录、CDN 和已有直连例外。GitHub Copilot 的专属 API 先于通用 GitHub，公共认证/API 仍按实际依赖处理。Microsoft Copilot 与 GitHub Copilot 分别评估。备选是保留现有 Google、Microsoft 和首页策略，通过设备手选稳定出口。
+- **收益、风险与验证** · 独立手选可以稳定账号出口。扩大共享后缀可能改走 OAuth、GitHub Raw 配置更新、其他开发流量或 Apple/Microsoft 登录。两端分别核对 Gemini 网页与 API、Claude 登录和流式对话、Git clone／Raw、IDE Copilot 建议与聊天、Microsoft Copilot 网页，以及 OpenAI 和国内 Microsoft Store。以同一稳定出口测试登录和刷新，服务商地区、订阅和账号安全要求仍独立适用。
+- **回滚与决策** · 撤回对应服务组和前置规则，设备恢复原组选项。用户需确认要单列的服务、应用形态及出口，按服务拆分 PR。
+
+### DNS、IPv6 和恢复
+
+- **证据** · 第 12–34 行当前主用两种国内 DoH 和两种明文解析端点，系统 DNS 为回退。IPv6 和首选 IPv6、直连强制系统解析及直连失败转代理均关闭，允许私有 IP 应答。劫持只列出两个 Google DNS 的 53 端口目标。手册说明覆写对直连域名并发查询，按返回结果处理。配置只能说明候选路径，解析是否走明文或离开预期路径取决于客户端和网络。[生产配置第 4–36 行](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L4-L36) · [DNS 手册](https://github.com/LOWERTOP/Shadowrocket#修改dns)
+- **建议与替代** · 先测现状，再用副本只比较两个可用 DoH 作为主解析且保留系统回退的方案。另案评估移除系统回退、直连和代理各自的解析路径。保留现状也是兼顾故障恢复的选项。IPv6 和 TUN 单项评估。
+- **收益、风险与验证** · DoH 可缩小主解析的明文范围，可能增加握手时间并改变 CDN、内网或门户网络表现。两端在 Wi-Fi 与 IPv6 可用网络、iOS 蜂窝下测直连和代理请求、A/AAAA、局域网解析、DoH 受阻、飞行模式或断开重连和睡眠唤醒。记录解析端点、传输、回退、恢复时间和可比耗电，无法观测的路径标记待确认。
+- **回滚与决策** · 恢复备份的 DNS、IPv6 及 TUN 选项并重新连接、核对缓存。用户需确定系统回退和局域网兼容优先级。
+
+## 中优先级
+
+### 多机场
+
+- **证据、建议与替代** · 第 101–112 行仅按名称筛选节点，美日高级组各有按名称选择项。手册支持「订阅」加正则限定候选范围。有主备隔离需求时先在两端对照测试基于订阅标签的 `use=true`，替代办法是继续共享正则并在设备内手选。[代理分组手册](https://github.com/LOWERTOP/Shadowrocket#代理分组) · [生产配置第 65–71 行](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L65-L71)
+- **收益、风险与验证** · 可减少同名跨订阅误选。订阅标签不一致、改名或下线时可能出现空组。两端用「样本 A／B」和合成节点名测试同名、只读刷新、源移除、候选为空和恢复后的实际出口，记录客户端版本。真实订阅保留在设备。
+- **回滚与决策** · 切回跨订阅地区组，设备重新手选可信节点。用户需确认哪些流量必须限定来源。
+
+### 普通流量故障转移
+
+- **证据、建议与替代** · 第 76–112 行均为手选组，可选用已有普通服务做小范围 `fallback` 对照。手册中的 `url-test` 会按测试结果自动选低延时节点，可作为确有延迟目标时的备选。先比较手选与保守探测间隔，例如 600 秒，AI 和重要账号继续手选。[配置第 75–112 行](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L75-L112) · [LOWERTOP 有组模板](https://github.com/LOWERTOP/Shadowrocket/blob/57ef0b35d008f3560dc288f7766b7c2c3e7a5d2f/lazy_group.conf)
+- **收益、风险与验证** · 故障恢复可能更快，探测不能覆盖全部服务，可能增加流量、耗电、切换与会话中断。两端记录受控断连、延迟抖动、恢复和睡眠后的切换次数及恢复时间，并与同网络同负载的手选基线比较。
+- **回滚与决策** · 去掉自动组的引用，恢复原手选。用户需同意试验流量及可接受的切换频率和探测开销。
+
+### 轻量广告过滤
+
+- **证据、建议与替代** · 第 151 行全局 QUIC 拒绝规则为注释，第 152–214 行无广告拒绝组。若确有目标广告，在副本按域名做小范围拒绝清单，允许明确的白名单先匹配。也可保留现状或在浏览器内过滤。[配置第 145–214 行](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L145-L214) · [Johnshall 参考](docs/RESEARCH.md#六个参考项目)
+- **收益、风险与验证** · 域名级过滤维护范围较小，同域广告可能仍出现，过宽列表会误伤登录、支付、视频或推送。两端记录目标广告和关键服务，对照冷启动、登录、支付、播放、应用更新及私有白名单。沿用无 MITM、无脚本的模式。
+- **回滚与决策** · 撤回拒绝列表及附属白名单，设备重新编译配置。用户需确认目标和可接受误杀范围。
+
+### 远程来源与长期维护
+
+- **证据、建议与替代** · 第 163–212 行主要依赖已归档的 blackmatrix7 和两个独立 IPTV 来源。当前 27/27 可用，IPTV 两源有 27 个重复匹配项。独立 CI 周期性执行 GET，记录格式和可达性。遇到持续不可用或覆盖陈旧时，比较保持现状、固定可追溯版本和分批切换维护中的来源。[生产规则段](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L163-L212) · [上游审查](docs/RESEARCH.md)
+- **收益、风险与验证** · 更早识别失效与正文异常。返回 200 的列表可能停更或改变语义，固定版本还需要维护更新。用 GET、许可和条目差异核验候选，再对照设备缓存、编译和服务命中。单次网络不确定触发复查。
+- **回滚与决策** · 远程监测故障时可反向提交工作流变更。以后更换来源时，回退到已核验可用的引用或设备备份。新增自动发布或改变来源各需用户授权。
+
+## 低优先级
+
+### 个人规则与通用规则结构
+
+- **证据、建议与替代** · 第 38 行 `include` 为空，第 152–161 行已有独立个人例外区块。继续按区块维护最易审查。有明确复用需求后，再评估设备本地副本或客户端支持的包含机制。Clash/Mihomo 生成属于另案。[配置第 37–39 行](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L37-L39) · [个人例外位置](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf#L152-L161)
+- **收益、风险与验证** · 拆分可减少重复维护，但会引入下载、缓存和覆盖顺序问题。先在两端验证冷启动、缺失引用、更新复用和个人例外优先顺序。使用合成的私有域名样例。
+- **回滚与决策** · 恢复自包含文件和设备备份，保留设备上的个人例外副本。只有在用户有复用需求时启动。

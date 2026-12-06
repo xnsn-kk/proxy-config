@@ -1,6 +1,6 @@
 # Shadowrocket 个人配置
 
-此仓库维护 iPhone 和 Mac 共用的分流配置。设备从 GitHub 的 `main` 更新 `xnsn 的 Shadowrocket配置.conf`。简单修改通过检查后直接推送到 `main`，高风险修改通过独立分支和 Pull Request 评审后发布。
+此仓库维护 iPhone 和 Mac 共用的分流配置。设备从 GitHub 的 `main` 更新 `xnsn 的 Shadowrocket配置.conf`。Issue 中确认的工作由独立分支和 Pull Request 交付，仓库所有者决定合并及发布时间。已获直推授权的日常维护按仓库规范执行。
 
 ## 导入和更新
 
@@ -21,13 +21,13 @@ iOS 和 macOS 的菜单名称可能随版本变化。两端分别查看代理日
 
 | 区段 | 用途 |
 | --- | --- |
-| \`[General]\` | 更新地址、DNS、IPv6 和 TUN 路由。 |
-| \`[Proxy]\` | 保留模板的示例注释，实际节点在设备管理。 |
-| \`[Proxy Group]\` | 服务、地区和高级节点手选组。地区组通过本地节点名称筛选。 |
-| \`[Rule]\` | 个人例外、服务列表、局域网及国内规则、下载规则和代理兜底。 |
-| \`[Host]\` | 本地主机映射。 |
+| `[General]` | 更新地址、DNS、IPv6 和 TUN 路由。 |
+| `[Proxy]` | 保留模板的示例注释，实际节点在设备管理。 |
+| `[Proxy Group]` | 服务、地区和高级节点手选组。地区组通过本地节点名称筛选。 |
+| `[Rule]` | 个人例外、服务列表、局域网及国内规则、下载规则和代理兜底。 |
+| `[Host]` | 本地主机映射。 |
 
-从 Clash 迁移的个人例外优先于通用规则。中国区 Microsoft Store 和 Steam 国区域名优先直连。原测速域名 \`ip.net.coffee\` 交给 Speedtest 组，默认走首页所选代理。私人 Emby 和内部域名存放在本地副本，精确规则放在与其重叠的直连后缀前。Clash 的 \`.mrs\`、DNS 模式和订阅健康检查在迁移时需要单独评估。 [Mihomo 规则集格式](https://wiki.metacubex.one/en/config/rule-providers/) · [国区域名参考](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo/geosite)
+从 Clash 迁移的个人例外优先于通用规则。中国区 Microsoft Store 和 Steam 国区域名优先直连。原测速域名 `ip.net.coffee` 交给 Speedtest 组，默认走首页所选代理。私人 Emby 和内部域名存放在本地副本，精确规则放在与其重叠的直连后缀前。Clash 的 `.mrs`、DNS 模式和订阅健康检查在迁移时需要单独评估。 [Mihomo 规则集格式](https://wiki.metacubex.one/en/config/rule-providers/) · [国区域名参考](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo/geosite)
 
 ## 开发检查
 
@@ -40,21 +40,21 @@ python3 -B scripts/check_config.py --check-remote
 git diff --check
 ~~~
 
-- 静态检查覆盖公开配置使用的区段、基本 DNS 端点格式、组与规则引用、默认索引、循环、重复匹配条件及末尾的 \`FINAL\`。同一匹配条件指向多个策略也会报错。允许通过 \`--config\` 指定待检查的副本，同时检查约定的生产更新地址。
-- 远程检查通过 GET 跟随符合公开 HTTPS 格式的重定向，检查 HTTP 200、UTF-8 和各行列表格式。公网规则地址应去掉凭据和查询参数。静态重复检查针对配置文件中的规则。跨列表覆盖及设备节点匹配使用规则正文和客户端日志判断。
-- GitHub Actions 在 Pull Request、\`main\` 推送、手动触发及每周一北京时间 09:23 运行检查。外部服务临时故障可能造成远程步骤失败。查看配置行号并重跑对应检查。
-- 配置检查覆盖此仓库使用的语法。引入逻辑规则、模块或新的策略参数前，依据客户端文档扩展检查范围。发布前仍应在两端编译配置并核对命中、DNS 和选路。
+- 静态检查覆盖区段、基本 DNS 端点格式、组和规则引用、显式默认索引、循环、节点筛选正则、重复匹配条件及末尾的 `FINAL`，并在正文和注释中检测常见凭据、节点 URI 和私钥标记。命中时只报行号和类别。凭据检测依赖模式，私人数据仍需人工复核。
+- 可通过 `--config` 指定公开配置的测试副本，检查器会核对约定的生产更新地址。它只实现此仓库所用语法的一部分。跨列表覆盖、真实节点和客户端编译需要结合规则正文、客户端版本和真机日志验证。
+- 远程检查通过 GET 跟随符合公开 HTTPS 格式的重定向，核对 HTTP 200、UTF-8 和正文格式。连接超时为 12 秒，暂时性 HTTP 或网络错误最多再试一次。退出码 `0` 表示通过，`1` 表示配置错误、HTTP 404/410 或无法使用的正文等，`2` 表示只有连接、限流、访问限制等未确认问题。日志只记录配置行号、规则类型和检查结果。
+- GitHub Actions 的静态检查在 Pull Request、`main` 推送及手动触发时运行。独立远程巡检在每周一北京时间 09:23 或手动触发时运行，未确认结果产生告警，可确认的异常使巡检失败。检查日志后用独立网络复查，再决定是否评估来源替换。
 
-维护流程见 [AGENTS.md](AGENTS.md)，个人选择见 [PREFERENCES.md](PREFERENCES.md)，差异分析和实测计划见 [OPTIMIZATION.md](OPTIMIZATION.md)。
+维护流程见 [AGENTS.md](AGENTS.md)，个人选择和确认记录见 [个人分流偏好](docs/PREFERENCES.md) 与 [决策记录](docs/DECISIONS.md)。基线发现、外部依据和分阶段验收见 [配置审查](OPTIMIZATION.md)、[上游研究](docs/RESEARCH.md) 与 [路线图](docs/ROADMAP.md)。
 
 ## 回滚
 
-- **单台设备**：在「配置」中启用已备份版本，确认「全局路由」为「配置」。也可从 Git 历史下载经过验证的 \`.conf\`，作为本地副本导入。
+- **单台设备**：在「配置」中启用已备份版本，确认「全局路由」为「配置」。也可从 Git 历史下载经过验证的 `.conf`，作为本地副本导入。
 - **统一回滚**：对引入问题的提交或合并请求创建反向提交，按维护流程发布后，沿原地址更新两台设备。涉及早期失效地址时仅撤回问题改动，保留仍可用的更新和规则来源。 [更新日志](CHANGELOG.md)
 
 ## 来源与许可
 
 - 现有基础配置来自 airportchat/airport_cn 的「离港懒人 Shadowrocket 配置」。上游仓库与 README 未见明确许可，模板的再发布授权有待原作者确认。 [原模板](https://github.com/airportchat/airport_cn/tree/main/Shadowrocket配置)
 - LOWERTOP 的手册和两套懒人配置用于比较参数与写法。其仓库在本次审查基线未提供明确的独立许可证，新增文档和检查器为本项目编写。 [使用手册](https://github.com/LOWERTOP/Shadowrocket) · [无组模板](https://github.com/LOWERTOP/Shadowrocket/blob/main/lazy.conf) · [有组模板](https://github.com/LOWERTOP/Shadowrocket/blob/main/lazy_group.conf)
-- 公开配置以 URL 引用 blackmatrix7 的规则。上游许可证为 GPL v2，README 另有关于转载和使用的声明。仓库已归档，审查时这些 URL 仍提供规则正文。Apple 与 ChinaMax 按各自文档配对使用 \`RULE-SET\` 和 \`DOMAIN-SET\`。 [许可证](https://github.com/blackmatrix7/ios_rule_script/blob/master/LICENSE) · [上游声明](https://github.com/blackmatrix7/ios_rule_script#特别声明) · [Apple](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/Apple) · [ChinaMax](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/ChinaMax)
+- 公开配置以 URL 引用 blackmatrix7 的规则。上游许可证为 GPL v2，README 另有关于转载和使用的声明。仓库已归档，审查时这些 URL 仍提供规则正文。Apple 与 ChinaMax 按各自文档配对使用 `RULE-SET` 和 `DOMAIN-SET`。 [许可证](https://github.com/blackmatrix7/ios_rule_script/blob/master/LICENSE) · [上游声明](https://github.com/blackmatrix7/ios_rule_script#特别声明) · [Apple](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/Apple) · [ChinaMax](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/ChinaMax)
 - 两个 IPTV 列表沿用现有远程引用。来源仓库未标注明确许可证，需取得作者许可后再考虑收录副本。 [gary](https://github.com/marcuccilli/gary) · [Cathy](https://github.com/marcuccilli/Cathy)

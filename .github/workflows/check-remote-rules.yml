@@ -1,0 +1,30 @@
+name: Shadowrocket remote rule availability
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 1 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  remote-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Public remote rule availability and format
+        run: |
+          if python3 -B scripts/check_config.py --check-remote; then
+            exit 0
+          else
+            result=$?
+          fi
+          if [ "$result" -eq 2 ]; then
+            echo '::warning::部分远程规则未确认，请从独立网络复查。'
+            exit 0
+          fi
+          exit "$result"

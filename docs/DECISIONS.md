@@ -6,13 +6,18 @@
 - **已确认** · Issue #4 只交付维护框架、只读检查和优化提案。未来涉及生产、设备或订阅的变更需用户另行确认。沿用既有 GitHub Raw 发布路径、个人例外和手选高级组，完整偏好见 [PREFERENCES.md](PREFERENCES.md)。
 - **实施决策，待本 PR 审核** · 延用仓库已有 Python 检查器。PR 运行静态检查，独立工作流定期检查远程依赖并提供手动触发。连接不确定时发出告警，可确认的列表错误在远程工作流报失败。采用现有 GitHub Actions，发布由仓库所有者控制。[README](../README.md#开发检查)
 
+## 2026-12-07 · 地区筛选与后续偏好
+
+- **已确认，Issue #6 实施** · 五个地区的普通组和高级组都应精准识别地区别名并排除明确的流量、到期通知。保留既有手选及默认策略。用同步 `main` 的合成样例作对照，真机核对候选、空组和选中策略后由用户决定合并。[Issue #6](https://github.com/xnsn-kk/proxy-config/issues/6) · [地区筛选验收基准](ROADMAP.md#issue-6-地区筛选验收基准)
+- **已确认，留待后续 Issue** · 国内下载优先直连。用户同意评估 Gemini、Claude、GitHub Copilot 和 Microsoft Copilot 的独立出口，各服务的分流范围、出口地区和默认节点由用户另行确认。[Issue #7](https://github.com/xnsn-kk/proxy-config/issues/7) · [Issue #8](https://github.com/xnsn-kk/proxy-config/issues/8) · [Issue #9](https://github.com/xnsn-kk/proxy-config/issues/9) · [Issue #10](https://github.com/xnsn-kk/proxy-config/issues/10) · [Issue #11](https://github.com/xnsn-kk/proxy-config/issues/11)
+
 ## 待确认的生产决策
 
 | 主题 | 待记录的用户决定 |
 | --- | --- |
-| 地区与默认 | 是否收紧地区正则，接受哪些别名和通知关键词。手选组是否需要在双端验证后改用名称指定子组。 |
-| 下载规则 | 国内下载是否始终直连。手选 Download 只控制专用样本，还是优先于一般国内规则。 |
-| AI 和开发 | 哪些服务要独立出口。Gemini、Claude、GitHub 和两种 Copilot 是否分开，是否只需要手选稳定出口。 |
+| 地区与默认 | 双端实际候选与历史选择是否符合预期，手选组是否需要另案评估按名称指定子组。 |
+| 下载规则 | 现有规则是否已满足国内下载优先直连，哪些例外有日志证据。 |
+| AI 和开发 | 独立分流的范围、出口地区和默认节点，通用 GitHub 是否另有独立出口需求。 |
 | DNS | 更偏重加密、局域网兼容还是切网恢复。是否保留系统回退，是否需要另测 IPv6。 |
 | 订阅与测速 | 是否隔离主备来源、哪些普通服务可自动切换、允许多少探测开销。 |
 | 广告与结构 | 是否维护小型白名单，何时迁移上游规则或拆分个人与通用规则。 |

@@ -1,0 +1,5 @@
+# Claude 网页、平台、API 和内容域名，来源见 rules/README.md。
+DOMAIN-SUFFIX,claude.ai
+DOMAIN-SUFFIX,claude.com
+DOMAIN-SUFFIX,anthropic.com
+DOMAIN-SUFFIX,claudeusercontent.com

@@ -1,0 +1,5 @@
+# 原有 Steam 国区服务及 CDN 直连例外
+DOMAIN-SUFFIX,steamchina.com
+DOMAIN-SUFFIX,steamserver.net
+DOMAIN-SUFFIX,steamusercontent.com
+DOMAIN,alibaba.cdn.steampipe.steamcontent.com

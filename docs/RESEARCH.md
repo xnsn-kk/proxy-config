@@ -27,3 +27,46 @@
 - 远程列表使用配置里的原地址 GET，检查最终 HTTP 状态、UTF-8、大小及正文类型。附加候选列表也从 blackmatrix7 的 Shadowrocket 目录 GET。可用性和内容时效分别记录。
 - 重叠检查用域名、后缀、关键词作文本匹配。对 `DOMAIN-SET` 中以点开头的条目按后缀对照。报告的 20 个 Download 重叠项是 ChinaMax 域名集的条目文本命中 Download 域名条件的计数。URL、IP、客户端编译及规则缓存需要另测。
 - LOWERTOP 是社区手册。客户端版本说明参考 App Store。两端实际安装版本、设备缓存、`select` 和 `policy-select-name` 的有效性、DNS 路径及耗电仍待实测。[客户端版本说明](https://apps.apple.com/us/app/shadowrocket/id932747118)
+
+## 个性化规则复核
+
+2026-12-07（北京时间），以 `main` 的 `8aa2be7e8f9e9dd75ce8c6a0aef5bcf7716e515c` 为基线，生产配置 blob 为 `a416e63a8ad37bdbbea84afcf10d7d8fbfdaa952`。地区筛选已通过 PR #13 合入，复核时无开放 PR。[基线提交](https://github.com/xnsn-kk/proxy-config/commit/8aa2be7e8f9e9dd75ce8c6a0aef5bcf7716e515c) · [PR #13](https://github.com/xnsn-kk/proxy-config/pull/13)
+
+### 来源和正文
+
+| 项目 | 本轮实查 | 采用情况 |
+| --- | --- | --- |
+| blackmatrix7/ios_rule_script | 仓库归档，最后推送为北京时间 2026-10-28。25 个现有 Shadowrocket 列表经 GitHub GET 取回完整正文，均通过对应格式验证。Gemini 和 Claude 专属列表头部时间都为 2025-06-06。Gemini 含 `apis.google.com`、Colab 和开发者资料关键词，Claude 含公用 Fathom CDN 且缺 `claude.com`，未找到 Grok 专属列表。 | 保留 25 个现有引用，内容陈旧与可用性分开观察。沿用 GPL-2.0 上游直引。 [目录](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket) · [许可证](https://github.com/blackmatrix7/ios_rule_script/blob/master/LICENSE) |
+| Loyalsoldier/surge-rules | `release` 内容于北京时间 2026-12-06 更新，GPL-3.0。实取 `direct.txt` 是供 Surge 的纯域名类列表，覆盖广泛，直接替换现有 ChinaMax 会改变匹配集合。 | 作为来源备选，现有分流继续沿用 ChinaMax。 [发布提交](https://github.com/Loyalsoldier/surge-rules/commit/cff0e3c741cf8a50407a213984fffedd6ff24db8) · [README](https://github.com/Loyalsoldier/surge-rules) |
+| ACL4SSR/ACL4SSR | 默认分支于北京时间 2026-12-04 更新，CC BY-SA 4.0。实取 `Clash/Ruleset/SteamCN.list` 有 17 条，较原有四条国区例外覆盖更广；该仓库含多种客户端格式。 | 保留现有 Steam 国区条件，逐列表核验格式及涵盖范围后可作候选。 [对照提交](https://github.com/ACL4SSR/ACL4SSR/tree/c3df0d4673d8adf41aa911174332814b9dc73464) |
+| poohyeban/shadowrocket-rules | 北京时间 2026-12-06 有更新，MIT，提供 Shadowrocket 原生 Claude 文件。实取原文包含共享 Datadog 接收端点及 Claude IP 段，其域名子集也保留遥测主机。 | 参考 Claude 域名范围。保留范围更窄的自有文件，避免共享遥测接管与新 IP 解析行为。 [对照提交](https://github.com/poohyeban/shadowrocket-rules/tree/4d4650a1b81c07c03b2a0868c91c830be25c15fa) |
+| marcuccilli/gary、cathy | 两仓库在北京时间 2026-12-06 有推送。GitHub GET 返回 352 条和 208 条有效类型规则；元数据未提供许可标识。 | 保留原地址和顺序，27 个重叠条件都指向 IPTV。 [Gary](https://github.com/marcuccilli/gary) · [Cathy](https://github.com/marcuccilli/cathy) |
+
+25 个 blackmatrix7 列表的有效条数：Telegram 40、OpenAI 35、Apple 43、Apple_Domain 1,559、Microsoft 671、YouTube 190、Netflix 1,157、Disney 173、HBO 49、Bahamut 8、BiliBili 127、Emby 51、Google 698、PayPal 248、TikTok 35、Twitter 33、Instagram 4、Facebook 570、Discord 29、Steam 69、Spotify 30、Lan 142、ChinaMax 12,686、ChinaMax_Domain 110,427、Download 7。Apple 和 ChinaMax 各一个 `DOMAIN-SET`，其他为 `RULE-SET`。
+
+逐列表规范化检查均未发现内部重复。把纯域名表的前置点转成后缀条件后，候选 35 个列表中有 103 种完全相同的条件分布在两个以上列表里。较大的基线交集包括 BiliBili 与 ChinaMax 域名表 46 条、两份 IPTV 27 条、YouTube 与 Google 3 条。还看到 Disney 与 HBO、YouTube 与 Bahamut、Apple 与 Microsoft 等交叉条件，沿用原顺序处理。Microsoft Store 国区和 Grok 各有一条有意优先覆盖各自通用上游的相同条件。跨表后缀、关键词、URL 与 IP 的交叠范围大于完全相同条件，实际编译及运行时顺序另作真机核对。
+
+### 命中和边界
+
+以下结果来自公开列表和候选配置的域名文本比对。按行展开 8 份自有列表并略去三个新 AI 规则后，旧、新两版匹配条件及目标集合相同。首段个人规则只在互不重叠的条件间调整位置，其余旧规则的展开顺序相同。本轮迁移了 13 条公开例外，已在基线中的一条本地式 Emby 主机名仍在原区块。
+
+| 请求样本 | 旧规则 | 候选规则 |
+| --- | --- | --- |
+| Gemini Web、`generativelanguage.googleapis.com`、AI Studio | Google | Gemini |
+| `accounts.google.com`、`apis.google.com`、`www.gstatic.com` | Google | Google |
+| `proactivebackend-pa.googleapis.com` | Google | Google，现有公开命中资料主要来自 Android，iOS 归属待确认 |
+| `claude.ai`、`platform.claude.com`、`api.anthropic.com` | PROXY | Claude |
+| `cdn.usefathom.com`、`chatgpt.com` | PROXY、OpenAI | PROXY、OpenAI |
+| `grok.com`、`grok.x.com`、`api.x.ai` | Twitter、Twitter、PROXY | Grok |
+| `x.com`、`api.x.com`、`pbs.twimg.com` | Twitter | Twitter |
+| 迅雷、Steam 国区样本、Microsoft Store 国区 | DIRECT | DIRECT |
+| `qbittorrent.org`、`repo.steamstatic.com`、`assets1.xboxlive.com` | Download、Steam、Microsoft | Download、Steam、Microsoft |
+
+ChinaMax 域名表仍有 20 个条目对应 Download 的域名条件，国内已知样本继续优先走直连。通用下载、Steam 海外以及 Xbox 继续使用各自策略。按域名文本分析，`assets1.xboxlive.cn` 也命中靠前的 Microsoft 后缀或关键词。Download 的 Xbox URL-REGEX、`GEOIP,CN,DIRECT` 对域名请求的实际优先级和缓存行为需用无 MITM 的真机配置验证。现有 Download 默认直连，仍可在组内手选代理。
+
+### 两个 Copilot
+
+- **GitHub Copilot（#10）**：独立 API 可覆盖 `*.githubcopilot.com`、`copilot-proxy.githubusercontent.com`、`origin-tracker.githubusercontent.com` 等明确主机，实际还受 IDE、计划与功能影响。`github.com/login/*`、`github.com/copilot/*`、`api.github.com/copilot_internal/*` 的宿主由普通 GitHub 功能共用，主机名规则无法区分 URL 路径。避免尝试整个 `githubusercontent.com` 或 GitHub 关键词，以免影响 Raw、Git clone、npm 等。比对的 Copilot API、通用 GitHub API 和 Raw 主机新旧均走 PROXY。 [GitHub 官方清单](https://docs.github.com/en/copilot/reference/copilot-allowlist-reference)
+- **Microsoft Copilot（#11）**：可评估消费版 `copilot.com` 和旧入口 `copilot.microsoft.com`，以及 Microsoft 365 入口 `copilot.cloud.microsoft`。共享 Microsoft 登录、Graph、Bing 和 `cloud.microsoft` 的其他服务需随原有策略。blackmatrix7 的 Copilot 列表包含 `chatgpt.com`、`openai.com`、Bing 和第三方公共端点，不能作为独立分流直接使用。比对的 `copilot.com` 新旧均走 PROXY，另两个入口和共用认证样本均走 Microsoft。 [消费版入口](https://copilot.microsoft.com/) · [Microsoft 官方网络要求](https://learn.microsoft.com/en-us/microsoft-365/copilot/microsoft-365-copilot-minimum-requirements)
+
+两个 Copilot 均只完成域名可行性评估。登录和共享域的实机命中待复核。Muse 产品身份与调用主机仍未确认。

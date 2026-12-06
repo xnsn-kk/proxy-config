@@ -11,13 +11,19 @@
 - **已确认，Issue #6 实施** · 五个地区的普通组和高级组都应精准识别地区别名并排除明确的流量、到期通知。保留既有手选及默认策略。用同步 `main` 的合成样例作对照，真机核对候选、空组和选中策略后由用户决定合并。[Issue #6](https://github.com/xnsn-kk/proxy-config/issues/6) · [地区筛选验收基准](ROADMAP.md#issue-6-地区筛选验收基准)
 - **已确认，留待后续 Issue** · 国内下载优先直连。用户同意评估 Gemini、Claude、GitHub Copilot 和 Microsoft Copilot 的独立出口，各服务的分流范围、出口地区和默认节点由用户另行确认。[Issue #7](https://github.com/xnsn-kk/proxy-config/issues/7) · [Issue #8](https://github.com/xnsn-kk/proxy-config/issues/8) · [Issue #9](https://github.com/xnsn-kk/proxy-config/issues/9) · [Issue #10](https://github.com/xnsn-kk/proxy-config/issues/10) · [Issue #11](https://github.com/xnsn-kk/proxy-config/issues/11)
 
+## 2026-12-07 · 个性化规则和默认出口
+
+- **已确认** · Netflix、Disney、HBO、Bahamut 默认美国节点，YouTube 默认日本节点。Gemini 默认日本高级，Claude、Muse、Grok 默认美国高级。沿用原 OpenAI 默认选项，九项候选保持手选。
+- **候选配置** · 用自有列表维护公开例外与专属 AI 域名。保留国内下载与通用服务原有优先关系。GitHub Copilot 和 Microsoft Copilot 只评估，不改变规则。Muse 身份与共享登录待确认。 [规则目录](../rules/README.md) · [来源与命中](RESEARCH.md#个性化规则复核)
+- **发布决定** · 根据本轮授权集中在一个独立 PR。先静态与候选 Raw 验证，再由用户安排 iOS、macOS 实测及合并。 [Issue #12](https://github.com/xnsn-kk/proxy-config/issues/12)
+
 ## 待确认的生产决策
 
 | 主题 | 待记录的用户决定 |
 | --- | --- |
 | 地区与默认 | 双端实际候选与历史选择是否符合预期，手选组是否需要另案评估按名称指定子组。 |
 | 下载规则 | 现有规则是否已满足国内下载优先直连，哪些例外有日志证据。 |
-| AI 和开发 | 独立分流的范围、出口地区和默认节点，通用 GitHub 是否另有独立出口需求。 |
+| AI 和开发 | Muse 的产品标识，Gemini、Claude 和 Grok 的共享依赖，两个 Copilot 及通用 GitHub 是否需要独立分流及默认出口。 |
 | DNS | 更偏重加密、局域网兼容还是切网恢复。是否保留系统回退，是否需要另测 IPv6。 |
 | 订阅与测速 | 是否隔离主备来源、哪些普通服务可自动切换、允许多少探测开销。 |
 | 广告与结构 | 是否维护小型白名单，何时迁移上游规则或拆分个人与通用规则。 |

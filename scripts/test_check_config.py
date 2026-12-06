@@ -2,16 +2,24 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
 from io import BytesIO, StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request
 
 from check_config import (
+    DEFAULT_CONFIG,
+    OWN_RAW_MAIN,
+    OWN_RAW_REPO,
     UPDATE_URL,
     PublicHttpsRedirect,
     check_remote,
     fetch_rule_set,
+    read_assignments,
+    read_own_rules,
     report_remote,
+    split_sections,
     validate_config,
     validate_remote_body,
 )
@@ -47,6 +55,10 @@ class ConfigurationTests(unittest.TestCase):
             (profile(rules="FINAL,primary"), "未定义的目标策略"),
             (profile("Primary = select,Backup\nBackup = select,Primary"), "循环引用"),
             (profile("Primary = select,PROXY,select=1"), "索引超出"),
+            (
+                profile("Primary = select,PROXY,DIRECT,select=0,policy-select-name=DIRECT"),
+                "索引与默认名称指向不同成员",
+            ),
             (profile(rules="FINAL,Primary\nDOMAIN,example.org,DIRECT"), "FINAL 规则结束"),
             (profile().replace(UPDATE_URL, PUBLIC_RULES), "约定的配置文件"),
         ]
@@ -97,6 +109,92 @@ class ConfigurationTests(unittest.TestCase):
                 rules = f"DOMAIN,Example.org.,Primary\nDOMAIN,example.org,{target}\nFINAL,Primary"
                 with self.assertRaisesRegex(ValueError, diagnostic):
                     validate_config(profile(rules=rules))
+
+
+class OwnRuleTests(unittest.TestCase):
+    path = "rules/overrides/Test.list"
+    url = OWN_RAW_MAIN + path
+
+    def check_body(self, body, url=None):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / self.path
+            path.parent.mkdir(parents=True)
+            if body is not None:
+                path.write_text(body, encoding="utf-8")
+            return read_own_rules([(8, "RULE-SET", url or self.url)], root)
+
+    def test_own_list_path_content_and_duplicates(self):
+        body = "DOMAIN,example.org\n"
+        self.assertEqual(self.check_body(body), {self.url: body})
+        cases = (
+            (None, self.url, "文件不存在"),
+            ("# comment only", self.url, "没有有效正文"),
+            ("example.org", self.url, "格式不符"),
+            (body + "DOMAIN,Example.org.\n", self.url, "重复匹配条件"),
+            ("# token=synthetic-value\n" + body, self.url, "疑似凭据"),
+            (body, OWN_RAW_REPO + "test/" + self.path, "应指向 main"),
+            (body, OWN_RAW_MAIN + "../Test.list", "应指向 main"),
+        )
+        for content, url, diagnostic in cases:
+            with self.subTest(diagnostic=diagnostic), self.assertRaisesRegex(ValueError, diagnostic):
+                self.check_body(content, url)
+
+    @patch("check_config.fetch_rule_set")
+    def test_prepublication_ref_does_not_change_production_url(self, fetch):
+        body = "DOMAIN,example.org\n"
+        ref = "a" * 40
+        remote = (8, "RULE-SET", self.url)
+        self.assertEqual(check_remote(remote, {self.url: body}, "worktree")[0], 0)
+        fetch.assert_not_called()
+        fetch.return_value = body
+        self.assertEqual(check_remote(remote, {self.url: body}, ref)[0], 0)
+        fetch.assert_called_once_with(OWN_RAW_REPO + ref + "/" + self.path)
+        fetch.return_value = "DOMAIN,other.example.org\n"
+        self.assertEqual(check_remote(remote, {self.url: body})[0], 1)
+        fetch.assert_called_with(self.url)
+
+
+class ProductionPolicyTests(unittest.TestCase):
+    def test_requested_manual_defaults(self):
+        profile = DEFAULT_CONFIG.read_text(encoding="utf-8")
+        groups = read_assignments(split_sections(profile)["Proxy Group"])
+        expected = {
+            "Netflix": "美国节点",
+            "Disney": "美国节点",
+            "HBO": "美国节点",
+            "Bahamut": "美国节点",
+            "YouTube": "日本节点",
+            "Gemini": "日本高级",
+            "Claude": "美国高级",
+            "Muse": "美国高级",
+            "Grok": "美国高级",
+        }
+        for service, target in expected.items():
+            with self.subTest(service=service):
+                mode, *choices, index, name = groups[service][1].split(",")
+                self.assertEqual(mode, "select")
+                self.assertEqual(choices[int(index.split("=", 1)[1])], target)
+                self.assertEqual(name, "policy-select-name=" + target)
+
+    def test_service_and_domestic_precedence(self):
+        profile = DEFAULT_CONFIG.read_text(encoding="utf-8")
+        rules = [line for _, line in split_sections(profile)["Rule"]]
+        for first, later in (
+            ("/custom/Gemini.list,Gemini", "/Google/Google.list,Google"),
+            ("/custom/Grok.list,Grok", "/Twitter/Twitter.list,Twitter"),
+            ("/overrides/MicrosoftCN.list,DIRECT", "/Microsoft/Microsoft.list,Microsoft"),
+            ("/overrides/Steam.list,DIRECT", "/Steam/Steam.list,Steam"),
+            ("/Lan/Lan.list,DIRECT", "/ChinaMax/ChinaMax_Domain.list,DIRECT"),
+            ("/ChinaMax/ChinaMax_Domain.list,DIRECT", "GEOIP,CN,DIRECT"),
+            ("GEOIP,CN,DIRECT", "/Download/Download.list,Download"),
+        ):
+            with self.subTest(first=first, later=later):
+                self.assertLess(
+                    next(i for i, line in enumerate(rules) if line.endswith(first)),
+                    next(i for i, line in enumerate(rules) if line.endswith(later)),
+                )
+        self.assertNotIn("Muse", [rule.rsplit(",", 1)[1] for rule in rules])
 
 
 class RemoteRuleTests(unittest.TestCase):

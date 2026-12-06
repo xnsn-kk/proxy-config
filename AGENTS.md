@@ -15,10 +15,15 @@
    git diff --check
    ~~~
 
+   新增的本仓库规则随候选提交交付。提交前可用 `--check-remote --own-rules-ref worktree` 检查第三方地址与本地列表。推送后用 `--check-remote --own-rules-ref <候选提交 SHA>` 检查公开的候选文件，正式发布后应核验原有 main 地址。
+
 6. 更新 [CHANGELOG.md](CHANGELOG.md)，记录原因、改动、验证和回滚。长期偏好由已确认的决策更新。检查暂存差异后提交并推送，创建关联 Issue 的 PR，查看 CI 并用中文报告范围、风险、静态结果、远程结果、两端真机结果和回滚方法。
 7. ChatGPT 或用户评审，用户决定合并、发布和设备更新时间。禁止自动合并、自动发布及强制推送。合并后按需更新决策、偏好和变更记录。已发布的问题用反向提交撤回，再从设备配置页更新并复查命中。需要马上恢复时，先启用设备上验证过的本地备份。
 
 ## 配置约束
+
+- 手选默认偏好为 Netflix、Disney、HBO、Bahamut 使用美国节点，YouTube 使用日本节点，Gemini 使用日本高级，Claude、Muse、Grok 使用美国高级。OpenAI 沿用美国高级。可选节点和当前订阅由用户在两端管理。Muse 规则须先确认产品标识，Copilot 默认出口须另行确认。 [个人分流偏好](docs/PREFERENCES.md)
+- `rules/overrides/` 管理已经公开的个人覆盖，`rules/custom/` 管理专属规则，`rules/managed/` 保存需要过滤、转换或固定版本的上游。自主列表的文件、引用与策略一起交付。规则新增、删除、过滤、许可记录及真机更新见 [规则目录](rules/README.md) 和 [README](README.md)。
 
 - 设备使用 `main` 上现有的 `xnsn 的 Shadowrocket配置.conf`。发布路径和 `update-url` 保持固定，地址中的空格和非 ASCII 字符保留 URL 编码。
 - iOS 和 macOS 尽量共用配置。稳定、低耗电、低维护优先，保留个人规则和高级组。订阅由设备管理，可添加多个。AI 和重要账号优先选用稳定、可核对的出口。

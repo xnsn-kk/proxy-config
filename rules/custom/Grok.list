@@ -1,0 +1,5 @@
+# Grok 独立网页和 xAI API，X 内共享宿主继续走 Twitter。
+DOMAIN-SUFFIX,grok.com
+DOMAIN,grok.x.com
+DOMAIN,api.x.ai
+DOMAIN,console.x.ai

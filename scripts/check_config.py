@@ -6,6 +6,7 @@ import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -13,11 +14,12 @@ from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 PROFILE = "xnsn 的 Shadowrocket配置.conf"
-UPDATE_URL = (
-    "https://raw.githubusercontent.com/xnsn-kk/proxy-config/refs/heads/main/"
-    + quote(PROFILE)
-)
-DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / PROFILE
+REPO_ROOT = Path(__file__).resolve().parents[1]
+OWN_RAW_REPO = "https://raw.githubusercontent.com/xnsn-kk/proxy-config/"
+OWN_RAW_MAIN = OWN_RAW_REPO + "refs/heads/main/"
+UPDATE_URL = OWN_RAW_MAIN + quote(PROFILE)
+DEFAULT_CONFIG = REPO_ROOT / PROFILE
+OWN_RULE_PATH = re.compile(r"rules/(?:overrides|custom|managed)/[A-Za-z0-9][A-Za-z0-9_-]*\.list")
 SECTIONS = {"General", "Proxy", "Proxy Group", "Rule", "Host"}
 REQUIRED_SECTIONS = {"General", "Proxy Group", "Rule"}
 BUILTINS = {
@@ -198,6 +200,9 @@ def validate_groups(groups):
             if not subscription_mode and default not in members:
                 if pattern is None or not pattern.search(default):
                     raise ValueError(f"第 {number} 行默认名称不在成员中或不符合筛选条件")
+            if kind == "select" and "select" in options and not subscription_mode and pattern is None:
+                if members[int(options["select"])] != default:
+                    raise ValueError(f"第 {number} 行 select 索引与默认名称指向不同成员")
         edges[name] = [member for member in members if member in groups]
 
     visiting = set()
@@ -285,10 +290,14 @@ def validate_rules(rows, groups):
     return remotes
 
 
-def validate_config(text):
+def validate_public_text(text):
     for number, raw in enumerate(text.splitlines(), 1):
         if SENSITIVE.search(raw):
             raise ValueError(f"第 {number} 行发现疑似凭据或节点链接，请在设备本地核对")
+
+
+def validate_config(text):
+    validate_public_text(text)
     sections = split_sections(text)
     validate_general(read_assignments(sections["General"]))
     if sections.get("Proxy"):
@@ -301,26 +310,61 @@ def validate_config(text):
     return len(groups), len(rules), validate_rules(rules, groups)
 
 
-def validate_remote_body(kind, body):
-    count = 0
+def remote_matchers(kind, body):
+    found = False
     for number, line in active_lines(body):
         try:
             if kind == "DOMAIN-SET":
-                rule_matcher("DOMAIN", line.removeprefix("."))
+                rule_type = "DOMAIN-SUFFIX" if line.startswith(".") else "DOMAIN"
+                value = line.removeprefix(".")
+                flags = []
             else:
                 rule_type, *fields = (field.strip() for field in line.split(","))
                 if rule_type not in TYPED_RULES or len(fields) not in (1, 2) or "" in fields:
                     raise ValueError
-                if len(fields) == 2 and (rule_type not in IP_TYPES or fields[1] != "no-resolve"):
+                value, *flags = fields
+                if flags and (rule_type not in IP_TYPES or flags != ["no-resolve"]):
                     raise ValueError
-                rule_matcher(rule_type, fields[0])
+            matcher = rule_matcher(rule_type, value)
         except ValueError:
             raise ValueError(f"正文第 {number} 行与 {kind} 列表格式不符") from None
-        count += 1
-    if not count:
+        found = True
+        yield number, (rule_type, matcher, tuple(flags))
+    if not found:
         raise ValueError("规则列表没有有效正文")
-    return count
 
+
+def validate_remote_body(kind, body):
+    return sum(1 for _ in remote_matchers(kind, body))
+
+
+def read_own_rules(remotes, root):
+    bodies = {}
+    seen = {}
+    root = root.resolve()
+    for number, kind, url in remotes:
+        if not url.lower().startswith(OWN_RAW_REPO):
+            continue
+        relative = url.removeprefix(OWN_RAW_MAIN)
+        if not OWN_RULE_PATH.fullmatch(relative):
+            raise ValueError(f"配置第 {number} 行自有规则应指向 main 的 rules 子目录及 .list 文件")
+        path = root / relative
+        try:
+            if path.resolve() != path:
+                raise ValueError("自有规则路径不能使用符号链接")
+            body = path.read_bytes().decode("utf-8-sig")
+            validate_public_text(body)
+            for line, matcher in remote_matchers(kind, body):
+                if matcher in seen:
+                    first_path, first_line = seen[matcher]
+                    raise ValueError(f"正文第 {line} 行重复匹配条件，首次为 {first_path} 第 {first_line} 行")
+                seen[matcher] = relative, line
+        except (OSError, UnicodeError):
+            raise ValueError(f"配置第 {number} 行自有规则文件不存在或无法按 UTF-8 读取 · {relative}") from None
+        except ValueError as exc:
+            raise ValueError(f"配置第 {number} 行自有规则 {relative} · {exc}") from None
+        bodies[url] = body
+    return bodies
 
 class PublicHttpsRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -357,11 +401,20 @@ def fetch_rule_set(url):
         time.sleep(1)
 
 
-def check_remote(remote):
+def check_remote(remote, own_bodies=None, own_rules_ref=None):
     number, kind, url = remote
     label = f"配置第 {number} 行 {kind}"
+    own_body = own_bodies.get(url) if own_bodies is not None else None
     try:
-        count = validate_remote_body(kind, fetch_rule_set(url))
+        if own_body is not None and own_rules_ref == "worktree":
+            count = validate_remote_body(kind, own_body)
+            return 0, f"{label} · {count} 条 · 本地候选"
+        if own_body is not None and own_rules_ref:
+            url = OWN_RAW_REPO + own_rules_ref + "/" + url.removeprefix(OWN_RAW_MAIN)
+        body = fetch_rule_set(url)
+        count = validate_remote_body(kind, body)
+        if own_body is not None and body != own_body:
+            raise ValueError("已发布的自有规则正文与当前检出版本不同")
     except RemoteUnconfirmed as exc:
         return 2, f"{label} · 未确认 · {exc}"
     except ValueError as exc:
@@ -369,9 +422,10 @@ def check_remote(remote):
     return 0, f"{label} · {count} 条 · HTTP 200"
 
 
-def report_remote(remotes):
+def report_remote(remotes, own_bodies=None, own_rules_ref=None):
+    check = partial(check_remote, own_bodies=own_bodies, own_rules_ref=own_rules_ref)
     with ThreadPoolExecutor(max_workers=6) as pool:
-        outcomes = list(pool.map(check_remote, remotes))
+        outcomes = list(pool.map(check, remotes))
     for status, description in outcomes:
         print(description, file=sys.stderr if status else sys.stdout)
     failures = sum(status == 1 for status, _ in outcomes)
@@ -387,15 +441,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--check-remote", action="store_true", help="GET 并验证远程列表正文")
+    parser.add_argument(
+        "--own-rules-ref", metavar="worktree|SHA",
+        help="预发布检查时，用当前文件或指定的 40 位 Git 提交检查自有规则",
+    )
     args = parser.parse_args()
+    if args.own_rules_ref is not None:
+        if not args.check_remote or (
+            args.own_rules_ref != "worktree" and not re.fullmatch(r"[0-9a-f]{40}", args.own_rules_ref)
+        ):
+            parser.error("--own-rules-ref 需要 --check-remote，取值为 worktree 或 40 位小写 Git 提交 SHA")
 
     try:
         groups, rules, remotes = validate_config(args.config.read_text(encoding="utf-8-sig"))
+        own_bodies = read_own_rules(remotes, REPO_ROOT)
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"配置检查失败 · {exc}", file=sys.stderr)
         return 1
     print(f"静态检查通过 · {groups} 个策略组，{rules} 条规则，{len(remotes)} 个远程规则引用")
-    return report_remote(remotes) if args.check_remote else 0
+    return report_remote(remotes, own_bodies, args.own_rules_ref) if args.check_remote else 0
 
 
 if __name__ == "__main__":

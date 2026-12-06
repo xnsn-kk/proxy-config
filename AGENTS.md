@@ -2,12 +2,12 @@
 
 ## 接到修改需求后
 
-1. 阅读本文件、[PREFERENCES.md](PREFERENCES.md) 和现有配置。从最新的 \`main\` 建立独立的 \`codex/\` 分支，记录审查基线。涉及新指令时核对上游文档及客户端版本。
+1. 阅读本文件、[PREFERENCES.md](PREFERENCES.md) 和现有配置。修改前在 `main` 上执行 `git pull --ff-only origin main`，保留已有的本地修改。新增策略组、修改局部分流规则、调整节点引用、更新文档等简单修改，默认直接在 `main` 上完成，无需创建分支、发起 PR 或等待人工审核。涉及 DNS、整体架构、大规模规则调整等高风险修改时，从同步后的 `main` 创建独立的 `codex/` 分支并记录审查基线。涉及新指令时核对上游文档及客户端版本。
 2. 检查受影响的服务、域名、规则前后顺序、远程依赖、策略组及默认出口。DNS、IPv6、TUN 或测速变更还要考虑两端网络行为和耗电。
 3. 只修改本次需求涉及的配置。将长期偏好同步到 [PREFERENCES.md](PREFERENCES.md)。遇到与当前行为不一致的发现，记录在 [OPTIMIZATION.md](OPTIMIZATION.md)，以便按项验证。
-4. 执行 `python3 -B -m unittest discover -s scripts`、\`python3 -B scripts/check_config.py\`、\`python3 -B scripts/check_config.py --check-remote\` 和 \`git diff --check\`。首次引入新语法时同步补充检查器和回归用例。
+4. 修改后、提交前自动执行 `python3 -B -m unittest discover -s scripts`、`python3 -B scripts/check_config.py`、`python3 -B scripts/check_config.py --check-remote` 和 `git diff --check`。检查失败或无法完成必要验证时，停止提交和推送，说明具体原因。首次引入新语法时同步补充检查器和回归用例。
 5. 更新 [CHANGELOG.md](CHANGELOG.md)，写明原因、具体改动、验证范围和回滚方式。分别报告静态检查、远程列表和 iOS／macOS 真机结果。
-6. 检查暂存差异后提交并推送独立分支，向 \`main\` 创建 Pull Request。等待 CI，报告失败或待验证项。用中文简洁说明修改内容、潜在影响、测试结果和回滚方法。由仓库所有者决定合并。
+6. 检查和暂存差异确认通过后，简单修改直接在 `main` 提交并推送到 `origin/main`。高风险修改提交并推送独立分支，向 `main` 创建 PR，由仓库所有者审核并决定合并。禁止强制推送。如果环境不支持直接推送，说明具体限制和当前提交状态。查看 CI，报告失败或待验证项。用中文简洁说明修改内容、潜在影响、测试结果和回滚方法。
 
 ## 配置约束
 

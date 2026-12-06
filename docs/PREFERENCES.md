@@ -7,6 +7,8 @@
 - 两端各自管理可并用的多个订阅。AI、PayPal 等重要账号优先手选可信且稳定的出口。订阅更新后在各设备核对实际候选。
 - 保留从 Clash 迁移的精确域名和后缀例外。新增私人 Emby 入口、内部域名和订阅信息留在设备本地。精确例外排在与之重叠的通用后缀之前。
 - MITM、第三方脚本、复杂重写和全局屏蔽 QUIC 默认停用。
+- 地区组和高级组按清晰的地区别名、国旗及常见节点编号识别，排除明确的流量和到期通知。高级组继续要求独立的高级标签。候选变化需两端真机核对。[Issue #6](https://github.com/xnsn-kk/proxy-config/issues/6)
+- 国内下载优先直连，保留现有 LAN、Steam 国区和 Microsoft Store 直连例外。具体覆盖与调整范围另行核验。[Issue #7](https://github.com/xnsn-kk/proxy-config/issues/7)
 
 ## 生产配置现状
 
@@ -26,4 +28,4 @@
 
 ## 待用户确认
 
-地区别名和通知排除、下载组选路、AI 和开发服务拆分、DNS 解析路径、订阅隔离、自动故障转移和广告过滤都处于提案阶段。用户确认后，在 [决策记录](DECISIONS.md) 记下适用范围和验证条件，按 [路线图](ROADMAP.md) 逐项实施。
+用户已确认评估 Gemini、Claude、GitHub Copilot 和 Microsoft Copilot 的独立出口。具体分流范围、出口地区和默认节点待确认。DNS 解析路径、订阅隔离、自动故障转移和广告过滤仍处于提案阶段。实施范围和验收条件见 [决策记录](DECISIONS.md) 与 [路线图](ROADMAP.md)。

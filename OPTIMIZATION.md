@@ -2,6 +2,10 @@
 
 审查日期为 2026-12-07（北京时间）。审查以同步后的 `main` 提交 `01c5d92ccb3ce0427ee028e075e9d6f0a33f8655` 为基线。生产配置的 Git blob 为 `adbb4a314110b7402d0a2e205cf4269f5fffcb5b`。以下候选方案提交给用户逐项决定。[Issue #4](https://github.com/xnsn-kk/proxy-config/issues/4) · [生产基线](https://github.com/xnsn-kk/proxy-config/blob/01c5d92ccb3ce0427ee028e075e9d6f0a33f8655/xnsn%20%E7%9A%84%20Shadowrocket%E9%85%8D%E7%BD%AE.conf)
 
+## 2026-12-07 个性化候选跟进
+
+已合入地区筛选 PR #13。本轮在其基础上重查所有远程列表与国内下载关系，审查过宽的 AI 上游、Grok 与 Twitter 重叠及 Copilot 的共享登录和 API。当前 27 个外部引用都可取回正文，保留原来源顺序。归档的 blackmatrix7 内容仍需观察，Grok 优先于现有 Twitter 的专属后缀，Gemini 避免抢占通用 Google API。候选的匹配、限制与双端测试见 [本轮规则复核](docs/RESEARCH.md#个性化规则复核) 与 [README](README.md#开发检查)。下文保留 Issue #4 审查时的基线和提案。
+
 ## 基线结果
 
 - 五个生效区段、33 个策略组（23 个用途、10 个地区或高级组）、43 条规则和 27 个远程引用通过静态检查。27 个列表均返回 HTTP 200 且正文符合对应类型，其中 25 个 `RULE-SET` 和两个 `DOMAIN-SET`。Apple 和 ChinaMax 两种格式按上游说明配对使用。IPTV 两份列表有 27 个相同匹配项，目标一致。[Apple](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/Apple) · [ChinaMax](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/ChinaMax)

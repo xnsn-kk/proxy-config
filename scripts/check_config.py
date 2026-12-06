@@ -38,7 +38,21 @@ BOOLEAN_SETTINGS = {
 }
 KEY = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 DOMAIN = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?")
+SENSITIVE = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"
+    r"|\b(?:ss|ssr|vmess|vless|trojan|hysteria2?|hy2|tuic)://[^\s,]+"
+    r"|\bhttps?://[^\s/?,#]+@[^\s/?,#]+"
+    r"|(?:^|[\s,?&;#])(?:password|passwd|(?:access[-_])?token|subscription[-_]?url|"
+    r"api[-_]?key|client[-_]?secret|private[-_]?key|auth[-_]?key)\s*=\s*[^\s,&#;]+",
+    re.IGNORECASE,
+)
 MAX_REMOTE_BYTES = 10 * 1024 * 1024
+RETRYABLE_HTTP = {408, 425, 429, 500, 502, 503, 504}
+MISSING_HTTP = {404, 410}
+
+
+class RemoteUnconfirmed(Exception):
+    """The response or connection did not establish whether the list works."""
 
 
 def active_lines(text):
@@ -272,6 +286,9 @@ def validate_rules(rows, groups):
 
 
 def validate_config(text):
+    for number, raw in enumerate(text.splitlines(), 1):
+        if SENSITIVE.search(raw):
+            raise ValueError(f"第 {number} 行发现疑似凭据或节点链接，请在设备本地核对")
     sections = split_sections(text)
     validate_general(read_assignments(sections["General"]))
     if sections.get("Proxy"):
@@ -328,11 +345,13 @@ def fetch_rule_set(url):
             return body.decode("utf-8-sig")
         except HTTPError as exc:
             exc.close()
-            if attempt or exc.code not in {408, 429, 500, 502, 503, 504}:
+            if exc.code in MISSING_HTTP:
                 raise ValueError(f"HTTP {exc.code}") from None
+            if attempt or exc.code not in RETRYABLE_HTTP:
+                raise RemoteUnconfirmed(f"HTTP {exc.code}，待复查来源或网络") from None
         except (URLError, OSError, HTTPException):
             if attempt:
-                raise ValueError("连接、读取或 TLS 校验失败") from None
+                raise RemoteUnconfirmed("连接、读取或 TLS 校验失败，待复查网络") from None
         except UnicodeError:
             raise ValueError("规则正文不是 UTF-8") from None
         time.sleep(1)
@@ -340,11 +359,28 @@ def fetch_rule_set(url):
 
 def check_remote(remote):
     number, kind, url = remote
+    label = f"配置第 {number} 行 {kind}"
     try:
         count = validate_remote_body(kind, fetch_rule_set(url))
+    except RemoteUnconfirmed as exc:
+        return 2, f"{label} · 未确认 · {exc}"
     except ValueError as exc:
-        return False, f"配置第 {number} 行 {kind} · {exc}"
-    return True, f"配置第 {number} 行 {kind} · {count} 条 · HTTP 200"
+        return 1, f"{label} · 失败 · {exc}"
+    return 0, f"{label} · {count} 条 · HTTP 200"
+
+
+def report_remote(remotes):
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        outcomes = list(pool.map(check_remote, remotes))
+    for status, description in outcomes:
+        print(description, file=sys.stderr if status else sys.stdout)
+    failures = sum(status == 1 for status, _ in outcomes)
+    unconfirmed = sum(status == 2 for status, _ in outcomes)
+    successes = len(outcomes) - failures - unconfirmed
+    print(f"远程检查 · {successes}/{len(outcomes)} 个列表通过，{failures} 个失败，{unconfirmed} 个未确认")
+    if failures:
+        return 1
+    return 2 if unconfirmed else 0
 
 
 def main():
@@ -359,15 +395,7 @@ def main():
         print(f"配置检查失败 · {exc}", file=sys.stderr)
         return 1
     print(f"静态检查通过 · {groups} 个策略组，{rules} 条规则，{len(remotes)} 个远程规则引用")
-    if args.check_remote:
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            outcomes = list(pool.map(check_remote, remotes))
-        for ok, description in outcomes:
-            print(description, file=sys.stdout if ok else sys.stderr)
-        successes = sum(ok for ok, _ in outcomes)
-        print(f"远程检查 · {successes}/{len(outcomes)} 个列表通过")
-        return int(successes != len(outcomes))
-    return 0
+    return report_remote(remotes) if args.check_remote else 0
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
-from io import BytesIO
+from io import BytesIO, StringIO
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request
@@ -8,7 +9,9 @@ from urllib.request import Request
 from check_config import (
     UPDATE_URL,
     PublicHttpsRedirect,
+    check_remote,
     fetch_rule_set,
+    report_remote,
     validate_config,
     validate_remote_body,
 )
@@ -51,6 +54,39 @@ class ConfigurationTests(unittest.TestCase):
             with self.subTest(diagnostic=diagnostic):
                 with self.assertRaisesRegex(ValueError, diagnostic):
                     validate_config(text)
+
+    def test_required_and_duplicate_sections(self):
+        for text, diagnostic in [
+            (profile().replace("[General]", "[Unknown]"), "区段无效"),
+            (profile() + "[Rule]\n", "重复定义区段"),
+            (profile().replace("[Rule]\nFINAL,Primary\n", ""), "缺少 \\[Rule\\]"),
+        ]:
+            with self.subTest(diagnostic=diagnostic):
+                with self.assertRaisesRegex(ValueError, diagnostic):
+                    validate_config(text)
+
+    def test_regex_and_named_default_with_synthetic_nodes(self):
+        groups = r"Primary = select,policy-regex-filter=(?i)(?<![A-Za-z])US(?![A-Za-z])"
+        validate_config(profile(groups + ",policy-select-name=VIP US-01"))
+        with self.assertRaisesRegex(ValueError, "默认名称不在成员中或不符合筛选条件"):
+            validate_config(profile(groups + ",policy-select-name=VIP Australia-01"))
+        with self.assertRaisesRegex(ValueError, "节点筛选正则无法解析"):
+            validate_config(profile("Primary = select,policy-regex-filter=("))
+
+    def test_sensitive_values_in_active_lines_and_comments_are_redacted(self):
+        cases = [
+            "[Host]\nexample.org = https://user:synthetic-value@dns.example.org/path",
+            "# https://example.org/sub?x=1&access_token=synthetic-value",
+            "# subscription-url = https://example.org/sub/synthetic-value",
+            "# vless://synthetic-value@example.org:443",
+            "# client-secret = synthetic-value",
+            "# -----BEGIN OPENSSH PRIVATE KEY-----\n# synthetic-value",
+        ]
+        for fragment in cases:
+            with self.subTest(line_count=len(fragment.splitlines())):
+                with self.assertRaisesRegex(ValueError, "第 [0-9]+ 行发现疑似凭据") as error:
+                    validate_config(profile() + fragment)
+                self.assertNotIn("synthetic-value", str(error.exception))
 
     def test_duplicate_domain_matcher_with_equal_or_different_actions(self):
         for target, diagnostic in [
@@ -111,6 +147,42 @@ class RemoteRuleTests(unittest.TestCase):
         self.assertEqual(fetch_rule_set(PUBLIC_RULES), body.decode("utf-8"))
         self.assertEqual(opener.open.call_count, 2)
         sleep.assert_called_once()
+
+    @patch("check_config.time.sleep")
+    @patch("check_config.build_opener")
+    def test_failure_and_unconfirmed_results(self, build_opener, sleep):
+        opener = build_opener.return_value
+        for code, expected_status, attempts in [(404, 1, 1), (410, 1, 1), (403, 2, 1), (503, 2, 2)]:
+            with self.subTest(code=code):
+                opener.reset_mock()
+                sleep.reset_mock()
+                opener.open.side_effect = [
+                    HTTPError(PUBLIC_RULES, code, "sample", Message(), BytesIO())
+                    for _ in range(attempts)
+                ]
+                status, description = check_remote((7, "RULE-SET", PUBLIC_RULES))
+                self.assertEqual(status, expected_status)
+                self.assertIn(f"HTTP {code}", description)
+                self.assertNotIn(PUBLIC_RULES, description)
+                self.assertEqual(opener.open.call_count, attempts)
+                self.assertEqual(sleep.call_count, attempts - 1)
+
+        opener.reset_mock()
+        opener.open.side_effect = TimeoutError
+        self.assertEqual(check_remote((7, "RULE-SET", PUBLIC_RULES))[0], 2)
+        self.assertEqual(opener.open.call_count, 2)
+
+    @patch("check_config.fetch_rule_set", return_value="<!doctype html>")
+    def test_unusable_body_fails_even_when_download_succeeds(self, _fetch):
+        self.assertEqual(check_remote((7, "RULE-SET", PUBLIC_RULES))[0], 1)
+
+    @patch("check_config.check_remote")
+    def test_aggregate_exit_codes(self, remote_check):
+        remotes = [(n, "RULE-SET", PUBLIC_RULES) for n in range(3)]
+        for statuses, expected_code in [([0, 0, 0], 0), ([0, 2, 2], 2), ([0, 2, 1], 1)]:
+            with self.subTest(statuses=statuses), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                remote_check.side_effect = [(status, "sample") for status in statuses]
+                self.assertEqual(report_remote(remotes), expected_code)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 from urllib.request import Request
 
 from check_config import (
@@ -39,6 +40,17 @@ dns-server = https://dns.example.org/dns-query,192.0.2.1
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_public_profile_proxies_doh_for_primary_and_fallback(self):
+        sections = split_sections(DEFAULT_CONFIG.read_text(encoding="utf-8-sig"))
+        general = read_assignments(sections["General"])
+        for key in ("dns-server", "fallback-dns-server"):
+            for value in general[key][1].split(","):
+                endpoint = urlsplit(value.strip())
+                with self.subTest(key=key, value=value):
+                    self.assertEqual(endpoint.scheme, "https")
+                    self.assertIsNotNone(endpoint.hostname)
+                    self.assertEqual(endpoint.fragment, "proxy")
+
     def test_local_subscription_labels_and_explicit_group_references(self):
         groups = (
             "Primary = select,Backup,PROXY,select=1\n"

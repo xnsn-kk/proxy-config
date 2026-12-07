@@ -4,7 +4,7 @@
 
 | 目录 | 职责 | 当前内容 |
 | --- | --- | --- |
-| [overrides](overrides/) | 覆盖或补充原规则，在相关通用规则之前匹配 | Direct、Emby、Speedtest、Steam 国区、Microsoft Store 国区。Gemini 和 Claude 留了覆盖占位。 |
+| [overrides](overrides/) | 覆盖或补充原规则，在相关通用规则之前匹配 | Direct、Speedtest、Steam 国区、Microsoft Store 国区。Gemini 和 Claude 留了覆盖占位。 |
 | [custom](custom/) | 维护服务专用规则 | Gemini、Claude、Grok。Muse 已建组，规则等待产品标识和真实域名。 |
 | [managed](managed/) | 在许可允许时保存经筛选或转换的上游快照 | 维护方法见目录说明。 |
 

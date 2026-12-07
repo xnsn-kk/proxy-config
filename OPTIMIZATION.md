@@ -37,6 +37,9 @@
 
 ### DNS、IPv6 和恢复
 
+- **直连域名 DNS 候选** · 在 `5a1fc9c` 的 Cloudflare 配置上新增 `direct-dns-server = https://dns.alidns.com/dns-query`。命中直连域名规则时优先用阿里 DoH，可能减少查询绕行并改善国内 CDN 调度。此设置同时覆盖命中直连域名规则的海外站点。仅靠 `GEOIP,CN,DIRECT` 等 IP 类规则判定时，查询仍可能由通用 DNS 覆写处理。直连 DNS 失败可回退到现有 Cloudflare 备用端点。[参数说明](https://github.com/LOWERTOP/Shadowrocket/blob/57ef0b35d008f3560dc288f7766b7c2c3e7a5d2f/README.md#通用参数)
+- **直连候选验收** · 两端在同一网络和默认节点下对比 PR #15 配置与候选。分别观察命中直连域名规则的国内站、仅由 GeoIP 判定的请求及代理域名，记录 DNS 端点、返回 A/AAAA、连接 IP、首次查询耗时和加载速度。模拟阿里 DoH 不可用，核对备用出口、恢复时间与可比耗电。设备可恢复到 PR #15 的本地备份。[对照范围](https://github.com/xnsn-kk/proxy-config/pull/15)
+
 - **DNS 修复候选** · 基线 `99ba9b7` 的直连 DNS 覆写会并发发送 DoH 和明文查询，失败或超时时可能回退到当前网络的系统 DNS。候选主用 Cloudflare 标准 DoH，备用为 Cloudflare 恶意域名过滤端点，两条均通过 `#proxy` 指定默认代理节点。两条端点属于同一服务商，并依赖代理可用。`GEOIP` 等 IP 类规则可能在分流判定前触发解析。按社区手册，DNS-over-PROXY 模式下，节点域名默认仍可能使用系统 DNS。现有 53 端口拦截只匹配两个 Google DNS 地址，系统旁路、TUN 排除路由和应用自带 DNS 的路径需真机观察。[社区手册](https://github.com/LOWERTOP/Shadowrocket/blob/57ef0b35d008f3560dc288f7766b7c2c3e7a5d2f/README.md#dns-over-proxy)
 - **双端验收** · iOS 用 Wi-Fi 和蜂窝，macOS 用 Wi-Fi，先备份并记录 Shadowrocket 版本。对照基线与候选的直连、代理和未预先命中域名规则的请求，结合 DNS 日志和网关抓包确认默认节点及主 DoH 受阻时的备用出口。测试域名节点首次连接、默认节点切换，以及代理或 DoH 不可用时的解析失败与恢复。另测国内 CDN、双栈、门户网络、内网域名、断网重连和唤醒，有可比数据时记录耗电。恢复时切回设备备份并复查 DNS 日志。
 

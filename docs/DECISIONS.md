@@ -17,6 +17,11 @@
 - **候选配置** · 用自有列表维护公开例外与专属 AI 域名。保留国内下载与通用服务原有优先关系。GitHub Copilot 和 Microsoft Copilot 只评估，不改变规则。Muse 身份与共享登录待确认。 [规则目录](../rules/README.md) · [来源与命中](RESEARCH.md#个性化规则复核)
 - **发布决定** · 根据本轮授权集中在一个独立 PR。先静态与候选 Raw 验证，再由用户安排 iOS、macOS 实测及合并。 [Issue #12](https://github.com/xnsn-kk/proxy-config/issues/12)
 
+## 2026-12-07 · 直连域名 DNS
+
+- **已确认实施** · 为直连域名规则配置阿里 DoH。继续使用经代理的 Cloudflare DoH 进行通用 DNS 覆写和备用解析。使用国内 DoH 旨在缩短国内直连查询绕行，同时保留 DNS 传输加密。[PR #15 的跟进说明](https://github.com/xnsn-kk/proxy-config/pull/15) · [Issue #12](https://github.com/xnsn-kk/proxy-config/issues/12)
+- **验收待完成** · 在 iOS 和 macOS 核对规则命中、解析端点、返回 IP 和实际加载速度，覆盖仅靠 GeoIP 判定的请求与阿里 DoH 失效后的恢复。[测试范围](../OPTIMIZATION.md#dnsipv6-和恢复)
+
 ## 待确认的生产决策
 
 | 主题 | 待记录的用户决定 |

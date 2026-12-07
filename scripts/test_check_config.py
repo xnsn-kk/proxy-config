@@ -51,6 +51,18 @@ class ConfigurationTests(unittest.TestCase):
                     self.assertIsNotNone(endpoint.hostname)
                     self.assertEqual(endpoint.fragment, "proxy")
 
+    def test_public_profile_uses_direct_doh_for_direct_domains(self):
+        sections = split_sections(DEFAULT_CONFIG.read_text(encoding="utf-8-sig"))
+        general = read_assignments(sections["General"])
+        self.assertEqual(general["direct-dns-server"][1], "https://dns.alidns.com/dns-query")
+        self.assertEqual(general["dns-direct-system"][1], "false")
+
+    def test_direct_dns_server_endpoint_format(self):
+        config = profile().replace("[Proxy Group]", "direct-dns-server = {endpoint}\n[Proxy Group]")
+        validate_config(config.format(endpoint="https://dns.example.org/dns-query"))
+        with self.assertRaisesRegex(ValueError, "DNS 端点格式无效"):
+            validate_config(config.format(endpoint="https://"))
+
     def test_local_subscription_labels_and_explicit_group_references(self):
         groups = (
             "Primary = select,Backup,PROXY,select=1\n"

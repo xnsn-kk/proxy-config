@@ -144,7 +144,7 @@ def validate_general(rows):
             raise ValueError(f"第 {number} 行通用参数名称无效")
         if key in BOOLEAN_SETTINGS and value not in {"true", "false"}:
             raise ValueError(f"第 {number} 行通用布尔参数无效")
-        if key in {"dns-server", "fallback-dns-server", "hijack-dns"} and value:
+        if key in {"dns-server", "direct-dns-server", "fallback-dns-server", "hijack-dns"} and value:
             if not all(valid_dns(item.strip()) for item in value.split(",")):
                 raise ValueError(f"第 {number} 行 DNS 端点格式无效")
         if key == "include" and value:

@@ -1,5 +1,10 @@
 # 更新日志
 
+## 2026-12-07 · Google 中国入口跳转
+
+- 将 `g.cn`、`google.cn` 及其 `www` 入口通过 302 临时跳转至 `https://www.google.com`，保留路径和查询参数。HTTPS 请求需设备对源域名启用 MITM，本次配置沿用默认停用。
+- 20 项单元测试、30 个合成匹配样例、静态检查及 35 个远程规则列表检查通过。iOS 和 macOS 真机跳转未验证。需要撤回时反向提交本次变更。
+
 ## 2026-12-07 · 个性化出口与自有规则目录
 
 - 四个流媒体默认选择美国节点，YouTube 默认选择日本节点。新增 Gemini 日本高级和 Claude、Muse、Grok 美国高级手选组。Gemini、Claude、Grok 启用专属域名规则，Muse 等待确认身份。OpenAI 与两个 Copilot 保留原配置。

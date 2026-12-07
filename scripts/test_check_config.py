@@ -67,6 +67,13 @@ class ConfigurationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, diagnostic):
                     validate_config(text)
 
+    def test_url_rewrite_302(self):
+        config = profile() + "[URL Rewrite]\n"
+        rewrite = r"^http://example\.org(/.*)$ https://example.com$1 302"
+        validate_config(config + rewrite)
+        with self.assertRaisesRegex(ValueError, "捕获组无效"):
+            validate_config(config + rewrite.replace("$1", "$2"))
+
     def test_required_and_duplicate_sections(self):
         for text, diagnostic in [
             (profile().replace("[General]", "[Unknown]"), "区段无效"),

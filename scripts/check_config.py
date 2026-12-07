@@ -20,7 +20,7 @@ OWN_RAW_MAIN = OWN_RAW_REPO + "refs/heads/main/"
 UPDATE_URL = OWN_RAW_MAIN + quote(PROFILE)
 DEFAULT_CONFIG = REPO_ROOT / PROFILE
 OWN_RULE_PATH = re.compile(r"rules/(?:overrides|custom|managed)/[A-Za-z0-9][A-Za-z0-9_-]*\.list")
-SECTIONS = {"General", "Proxy", "Proxy Group", "Rule", "Host"}
+SECTIONS = {"General", "Proxy", "Proxy Group", "Rule", "Host", "URL Rewrite"}
 REQUIRED_SECTIONS = {"General", "Proxy Group", "Rule"}
 BUILTINS = {
     "DIRECT", "PROXY", "REJECT", "REJECT-DICT", "REJECT-ARRAY", "REJECT-200",
@@ -304,6 +304,19 @@ def validate_config(text):
         raise ValueError("公开配置的 [Proxy] 应保持为空，节点由设备本地管理")
     if any(not value for _, value in read_assignments(sections.get("Host", [])).values()):
         raise ValueError("[Host] 映射值不能为空")
+    for number, line in sections.get("URL Rewrite", []):
+        fields = line.split()
+        if len(fields) != 3 or fields[2] != "302":
+            raise ValueError(f"第 {number} 行应使用三字段的 302 重写格式")
+        pattern, target, _ = fields
+        try:
+            regex = re.compile(pattern)
+        except re.error:
+            raise ValueError(f"第 {number} 行重写正则无法解析") from None
+        if not re.fullmatch(r"https?://[^\s/]+[^\s]*", target) or any(
+            int(group) > regex.groups for group in re.findall(r"\$(\d+)", target)
+        ):
+            raise ValueError(f"第 {number} 行重写目标或捕获组无效")
     groups = read_assignments(sections["Proxy Group"])
     validate_groups(groups)
     rules = sections["Rule"]
